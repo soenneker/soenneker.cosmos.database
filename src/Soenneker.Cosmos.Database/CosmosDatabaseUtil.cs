@@ -12,6 +12,7 @@ using Soenneker.Extensions.ValueTask;
 using Soenneker.Hashing.Sha256;
 using System;
 using System.Text;
+using System.Runtime.CompilerServices;
 using System.Buffers;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,6 +21,7 @@ namespace Soenneker.Cosmos.Database;
 
 public sealed class CosmosDatabaseUtil : ICosmosDatabaseUtil
 {
+    private static readonly ConditionalWeakTable<string, string> _accountKeyHashes = new();
     private static readonly Sha256HashingUtil _sha256 = new();
 
     private readonly ILogger<CosmosDatabaseUtil> _logger;
@@ -111,7 +113,7 @@ public sealed class CosmosDatabaseUtil : ICosmosDatabaseUtil
     {
         return new CosmosDatabaseKey(endpoint, databaseName)
         {
-            AccountKeyHash = accountKey == _default.AccountKey ? _defaultAccountKeyHash : GetAccountKeyHash(accountKey)
+            AccountKeyHash = accountKey == _default.AccountKey ? _defaultAccountKeyHash : _accountKeyHashes.GetValue(accountKey, GetAccountKeyHash)
         };
     }
 
