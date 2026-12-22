@@ -21,6 +21,18 @@ namespace Soenneker.Cosmos.Database;
 
 public sealed class CosmosDatabaseUtil : ICosmosDatabaseUtil
 {
+    private static readonly Action<ILogger, string, Exception?> _logDatabaseError =
+        LoggerMessage.Define<string>(LogLevel.Error, default,
+            "{message}");
+
+    private static readonly Action<ILogger, string, string, Exception?> _logDeletingDatabase =
+        LoggerMessage.Define<string, string>(LogLevel.Critical, default,
+            "Deleting database {database} from endpoint {endpoint}! ...");
+
+    private static readonly Action<ILogger, string, string, Exception?> _logDeletedDatabase =
+        LoggerMessage.Define<string, string>(LogLevel.Warning, default,
+            "Finished deleting database {database} from endpoint {endpoint}");
+
     private static readonly ConditionalWeakTable<string, string> _accountKeyHashes = new();
     private static readonly Sha256HashingUtil _sha256 = new();
 
@@ -71,7 +83,7 @@ public sealed class CosmosDatabaseUtil : ICosmosDatabaseUtil
             string message = $"*** CosmosDatabaseUtil *** Failed to get database for endpoint {args.Endpoint ?? "unknown"}. " +
                              "This probably means we were unable to connect to Cosmos. We'll try to connect again next request.";
 
-            _logger.LogError(e, "{message}", message);
+            _logDatabaseError(_logger, message, e);
             throw new InvalidOperationException(message, e);
         }
     }
@@ -93,7 +105,7 @@ public sealed class CosmosDatabaseUtil : ICosmosDatabaseUtil
 
     public async ValueTask Delete(string endpoint, string accountKey, string databaseName, CancellationToken cancellationToken = default)
     {
-        _logger.LogCritical("Deleting database {database} from endpoint {endpoint}! ...", databaseName, endpoint);
+        _logDeletingDatabase(_logger, databaseName, endpoint, null);
 
         Microsoft.Azure.Cosmos.Database database = await Get(endpoint, accountKey, databaseName, cancellationToken)
             .NoSync();
@@ -106,7 +118,7 @@ public sealed class CosmosDatabaseUtil : ICosmosDatabaseUtil
         await _databases.Remove(key, cancellationToken)
                         .NoSync();
 
-        _logger.LogWarning("Finished deleting database {database} from endpoint {endpoint}", databaseName, endpoint);
+        _logDeletedDatabase(_logger, databaseName, endpoint, null);
     }
 
     private CosmosDatabaseKey GetKey(string endpoint, string accountKey, string databaseName)
